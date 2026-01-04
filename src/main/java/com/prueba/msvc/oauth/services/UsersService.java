@@ -6,6 +6,8 @@ import java.util.Map;
 import java.util.stream.Collector;
 import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.GrantedAuthority;
@@ -23,14 +25,17 @@ import com.prueba.msvc.oauth.models.User;
 public class UsersService implements UserDetailsService {
 
     @Autowired
-    private WebClient.Builder webClient;
+    private WebClient webClient;
+
+    private final Logger logger = LoggerFactory.getLogger(UsersService.class);
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
+        logger.info("Loading user by username: {}", username);
         Map<String, String> params = new HashMap<>();
         params.put("username", username);
         try {
-            User user = webClient.build().get()
+            User user = webClient.get()
                     .uri("/username/{username}", params)
                     .accept(MediaType.APPLICATION_JSON)
                     .retrieve()
@@ -39,7 +44,7 @@ public class UsersService implements UserDetailsService {
             List<GrantedAuthority> roles = user.getRoles().stream()
                     .map(role ->  new SimpleGrantedAuthority(role.getName()))
                     .collect(Collectors.toList());
-            return new org.springframework.security.core.userdetails.User(
+            org.springframework.security.core.userdetails.User userDetails = new org.springframework.security.core.userdetails.User(
                     user.getUsername(),
                     user.getPassword(),
                     user.getEnabled(),
@@ -47,7 +52,10 @@ public class UsersService implements UserDetailsService {
                     true,
                     true,
                     roles);
+                    logger.info("User found: {}", userDetails.getUsername());
+            return userDetails;
         } catch (WebClientResponseException e) {
+            logger.error("Error fetching user: {}", username);
             throw new UsernameNotFoundException("User not found"+ username + " en la bd" );
         }
     }
